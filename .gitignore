@@ -1,0 +1,12 @@
+# Built program (86 MB). Build it again with:
+#   bun build customizer/server.js --compile --outfile dist/RibbonCustomizer.exe
+dist/
+
+# Freebuff chat files and chat attachments (not part of the project)
+.freebuff/
+.cloud-attachments/
+
+# Windows and editor files
+Thumbs.db
+Desktop.ini
+.DS_Store

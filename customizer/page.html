@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Nachtbahn · Ribbon Customizer</title>
+<style>
+  :root {
+    --bg: #0b0e13; --card: #12161d; --line: #232a35; --text: #dfe5ec; --dim: #8a95a3;
+    --accent: #e2554a; --accent-dark: #b93c33; --ok: #7fd08a; --warn: #ffb454;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 48px; }
+  header h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: .01em; }
+  header .sub { margin: 0 0 18px; color: var(--dim); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .warn { border: 1px solid #6b4a18; background: #2a1e0c; color: var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hint { margin: 10px 0 0; color: var(--dim); font-size: 13px; }
+  .file-name { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .btn { appearance: none; border: 1px solid var(--line); background: #1a2029; color: var(--text); font: inherit; padding: 9px 16px; border-radius: 9px; cursor: pointer; }
+  .btn:hover { background: #222a35; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: var(--accent-dark); }
+  .btn.ghost { background: transparent; color: var(--dim); }
+  .btn.ghost:hover { color: var(--text); }
+  .btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+  .cap { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; color: var(--dim); font-size: 13px; }
+  .cap b { color: var(--text); font-weight: 600; font-size: 14px; }
+  .stage { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #14171c; touch-action: none; }
+  .stage canvas { display: block; width: 100%; height: auto; }
+  .stage.can-drag canvas { cursor: grab; }
+  .stage.dragging canvas { cursor: grabbing; }
+  .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); text-align: center; padding: 12px; pointer-events: none; }
+  .drag { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; padding: 4px 9px; border-radius: 6px; pointer-events: none; }
+  .controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg-btn { appearance: none; border: 0; background: transparent; color: var(--dim); font: inherit; padding: 8px 14px; cursor: pointer; }
+  .seg-btn + .seg-btn { border-left: 1px solid var(--line); }
+  .seg-btn.on { background: #232b37; color: var(--text); }
+  .zoom { display: inline-flex; align-items: center; gap: 10px; color: var(--dim); font-size: 13px; }
+  .zoom input { width: 150px; accent-color: var(--accent); }
+  .deg { display: inline-block; min-width: 34px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .msg { color: var(--dim); font-size: 14px; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--warn); }
+  footer { color: var(--dim); font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Ribbon Customizer</h1>
+    <p class="sub">Put your own picture on the ribbon of the key in Nachtbahn.</p>
+  </header>
+
+  <div id="warn" class="warn" hidden></div>
+
+  <section class="card">
+    <div class="row">
+      <label class="btn" for="file" id="pickBtn">Choose a picture</label>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/*" hidden>
+      <span id="fname" class="file-name">No picture chosen</span>
+    </div>
+    <p class="hint">PNG or JPG. The picture is drawn across the whole ribbon: the loose end is on the left, the ring on the right.</p>
+  </section>
+
+  <section class="card">
+    <div class="cap"><span><b>Preview</b></span><span>loose end&nbsp;&nbsp;←&nbsp;&nbsp;ribbon&nbsp;&nbsp;→&nbsp;&nbsp;ring</span></div>
+    <div class="stage" id="stage">
+      <canvas id="view" width="2048" height="464"></canvas>
+      <div id="empty" class="empty">Choose a picture to see it on the ribbon.</div>
+      <div id="dragHint" class="drag" hidden>Drag the picture to move it</div>
+    </div>
+    <div class="controls">
+      <div class="seg">
+        <button id="mCrop" class="seg-btn on" type="button">Fill the ribbon</button>
+        <button id="mStretch" class="seg-btn" type="button">Stretch the whole picture</button>
+      </div>
+      <label class="zoom" id="zoomRow">Zoom
+        <input id="zoom" type="range" min="1" max="3" step="0.01" value="1">
+      </label>
+      <label class="zoom">Rotate
+        <input id="rot" type="range" min="0" max="359" step="1" value="0">
+        <span id="rotVal" class="deg">0°</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card actions">
+    <button id="apply" class="btn primary" type="button" disabled>Put it on my ribbon</button>
+    <button id="remove" class="btn ghost" type="button" hidden>Back to the normal ribbon</button>
+    <span id="msg" class="msg"></span>
+  </section>
+
+  <footer>Your picture is saved as the mod “My ribbon” in the mods folder of the game. Start Nachtbahn after you press the button.</footer>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 2048, H = 464;
+  const GREY = [168, 173, 180];
+  const CLEAR = 28;          // the game hides pixels closer than 26 to the template grey
+
+  const view = document.getElementById('view');
+  const viewCtx = view.getContext('2d');
+  const work = document.createElement('canvas');
+  work.width = W; work.height = H;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+
+  const stage = document.getElementById('stage');
+  const empty = document.getElementById('empty');
+  const dragHint = document.getElementById('dragHint');
+  const fname = document.getElementById('fname');
+  const fileInput = document.getElementById('file');
+  const mCrop = document.getElementById('mCrop');
+  const mStretch = document.getElementById('mStretch');
+  const zoomRow = document.getElementById('zoomRow');
+  const zoomInput = document.getElementById('zoom');
+  const rotInput = document.getElementById('rot');
+  const rotVal = document.getElementById('rotVal');
+  const applyBtn = document.getElementById('apply');
+  const removeBtn = document.getElementById('remove');
+  const msg = document.getElementById('msg');
+  const warn = document.getElementById('warn');
+
+  let img = null;           // the chosen picture
+  let mode = 'cover';       // 'cover' = fill the ribbon and crop, 'stretch' = whole picture
+  let zoom = 1;
+  let rot = 0;              // clockwise turn of the picture in degrees, 0 to 359
+  let px = 0, py = 0;       // picture centre offset in ribbon pixels
+  let hasCurrent = false;   // a custom ribbon is installed already
+  let gameRunning = false;
+
+  function setMsg(text, kind) {
+    msg.textContent = text || '';
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  // The game turns pixels that match the grey template into "see-through". Move
+  // such pixels just outside that area (lighter above the grey, darker below it).
+  function clearTemplateGrey(data) {
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const d = Math.max(Math.abs(r - GREY[0]), Math.abs(g - GREY[1]), Math.abs(b - GREY[2]));
+      if (d >= CLEAR) continue;
+      const need = CLEAR - d;
+      const dir = (r + g + b) / 3 >= (GREY[0] + GREY[1] + GREY[2]) / 3 ? 1 : -1;
+      data[i] = Math.min(255, Math.max(0, r + dir * need));
+      data[i + 1] = Math.min(255, Math.max(0, g + dir * need));
+      data[i + 2] = Math.min(255, Math.max(0, b + dir * need));
+    }
+  }
+
+  function draw() {
+    if (!img) return;
+    wctx.setTransform(1, 0, 0, 1, 0, 0);
+    wctx.fillStyle = '#14171c';
+    wctx.fillRect(0, 0, W, H);
+    wctx.imageSmoothingEnabled = true;
+    wctx.imageSmoothingQuality = 'high';
+
+    // Turn the picture and scale it so that it always covers the whole ribbon.
+    // "Stretch" first makes the picture as wide and as high as the ribbon.
+    const th = rot * Math.PI / 180;
+    const co = Math.cos(th), si = Math.sin(th);
+    const c = Math.abs(co), s = Math.abs(si);
+    let ew, eh;               // drawn size of the picture before the turn
+    if (mode === 'stretch') {
+      const k = Math.max((c * W + s * H) / W, (s * W + c * H) / H);
+      ew = W * k; eh = H * k;
+    } else {
+      const sc = Math.max((c * W + s * H) / img.width, (s * W + c * H) / img.height) * zoom;
+      ew = img.width * sc; eh = img.height * sc;
+    }
+
+    // How far the picture may move before an empty corner would show.
+    const m1 = Math.max(0, ew / 2 - (c * W / 2 + s * H / 2));
+    const m2 = Math.max(0, eh / 2 - (s * W / 2 + c * H / 2));
+    let q1 = px * co + py * si, q2 = -px * si + py * co;
+    q1 = Math.min(m1, Math.max(-m1, q1));
+    q2 = Math.min(m2, Math.max(-m2, q2));
+    px = q1 * co - q2 * si;
+    py = q1 * si + q2 * co;
+
+    wctx.save();
+    wctx.translate(W / 2 + px, H / 2 + py);
+    wctx.rotate(th);
+    wctx.drawImage(img, -ew / 2, -eh / 2, ew, eh);
+    wctx.restore();
+
+    const frame = wctx.getImageData(0, 0, W, H);
+    clearTemplateGrey(frame.data);
+    wctx.putImageData(frame, 0, 0);
+
+    viewCtx.drawImage(work, 0, 0);
+    empty.hidden = true;
+    dragHint.hidden = !(mode === 'cover' && img);
+    stage.classList.toggle('can-drag', mode === 'cover' && !!img);
+  }
+
+  function updateControls() {
+    mCrop.classList.toggle('on', mode === 'cover');
+    mStretch.classList.toggle('on', mode === 'stretch');
+    zoomRow.style.visibility = mode === 'cover' ? 'visible' : 'hidden';
+    applyBtn.disabled = !img || gameRunning;
+    removeBtn.disabled = gameRunning;
+    removeBtn.hidden = !hasCurrent;
+  }
+
+  function resetView() {
+    px = 0; py = 0; zoom = 1;
+    zoomInput.value = '1';
+  }
+
+  function showRotation() {
+    rotVal.textContent = rot + '°';
+  }
+
+  function setMode(next) {
+    mode = next;
+    resetView();
+    updateControls();
+    draw();
+  }
+
+  function chooseFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { setMsg('That file is not a picture. Use a PNG or a JPG.', 'err'); return; }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      img = image;
+      mode = 'cover';
+      resetView();
+      rot = 0;
+      rotInput.value = '0';
+      showRotation();
+      fname.textContent = file.name;
+      setMsg('');
+      updateControls();
+      draw();
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setMsg('This picture cannot be read. Try a PNG or a JPG.', 'err');
+    };
+    image.src = url;
+  }
+
+  fileInput.addEventListener('change', () => chooseFile(fileInput.files[0]));
+  mCrop.addEventListener('click', () => setMode('cover'));
+  mStretch.addEventListener('click', () => setMode('stretch'));
+  zoomInput.addEventListener('input', () => {
+    zoom = Number(zoomInput.value) || 1;
+    if (mode === 'cover') draw();
+  });
+  rotInput.addEventListener('input', () => {
+    rot = Math.round(Number(rotInput.value) || 0) % 360;
+    showRotation();
+    draw();
+  });
+
+  // Drag the picture inside the ribbon.
+  let drag = null;
+  stage.addEventListener('pointerdown', e => {
+    if (!img || mode !== 'cover') return;
+    drag = { x: e.clientX, y: e.clientY, px, py };
+    stage.classList.add('dragging');
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const k = W / view.getBoundingClientRect().width;
+    px = drag.px + (e.clientX - drag.x) * k;
+    py = drag.py + (e.clientY - drag.y) * k;
+    draw();
+  });
+  const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  // Drop a picture onto the window.
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) chooseFile(f);
+  });
+
+  function blobToBase64(blob) {
+    return blob.arrayBuffer().then(ab => {
+      const b = new Uint8Array(ab);
+      let s = '';
+      const step = 0x8000;
+      for (let i = 0; i < b.length; i += step) s += String.fromCharCode.apply(null, b.subarray(i, i + step));
+      return btoa(s);
+    });
+  }
+
+  async function apply() {
+    if (!img || gameRunning) return;
+    setMsg('Saving…');
+    applyBtn.disabled = true;
+    try {
+      draw();
+      const keyBlob = await new Promise(r => work.toBlob(r, 'image/png'));
+      const thumb = document.createElement('canvas');
+      thumb.width = 768; thumb.height = 174;
+      thumb.getContext('2d').drawImage(work, 0, 0, 768, 174);
+      const picBlob = await new Promise(r => thumb.toBlob(r, 'image/png'));
+      const res = await fetch('/api/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: await blobToBase64(keyBlob), picture: await blobToBase64(picBlob) }),
+      });
+      const j = await res.json();
+      if (j.ok) {
+        hasCurrent = true;
+        setMsg('Saved. Start Nachtbahn: your picture is on the ribbon.', 'ok');
+      } else if (j.why === 'game-running') {
+        setMsg('Nachtbahn is running. Close the game first, then try again.', 'err');
+        refreshStatus();
+      } else {
+        setMsg(j.why || 'The picture could not be saved.', 'err');
+      }
+    } catch (err) {
+      setMsg('The picture could not be saved.', 'err');
+    }
+    updateControls();
+  }
+
+  async function remove() {
+    if (gameRunning) return;
+    setMsg('…');
+    try {
+      const res = await fetch('/api/remove', { method: 'POST' });
+      const j = await res.json();
+      if (j.ok) {
+        hasCurrent = false;
+        setMsg('The ribbon is back to normal.', 'ok');
+        if (!img) { viewCtx.clearRect(0, 0, W, H); empty.hidden = false; }
+      } else if (j.why === 'game-running') {
+        setMsg('Nachtbahn is running. Close the game first, then try again.', 'err');
+        refreshStatus();
+      } else {
+        setMsg(j.why || 'It did not work.', 'err');
+      }
+    } catch (err) {
+      setMsg('It did not work.', 'err');
+    }
+    updateControls();
+  }
+
+  applyBtn.addEventListener('click', apply);
+  removeBtn.addEventListener('click', remove);
+
+  async function refreshStatus() {
+    try {
+      const s = await (await fetch('/api/status')).json();
+      const changed = s.gameRunning !== gameRunning;
+      gameRunning = !!s.gameRunning;
+      if (gameRunning) {
+        warn.hidden = false;
+        warn.textContent = 'Nachtbahn is running. Close the game first, then press the button.';
+      } else {
+        warn.hidden = true;
+      }
+      if (changed) updateControls();
+      return s;
+    } catch (err) { return null; }
+  }
+
+  async function loadCurrent() {
+    try {
+      const res = await fetch('/api/current');
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const bmp = await createImageBitmap(blob);
+      viewCtx.drawImage(bmp, 0, 0, W, H);
+      hasCurrent = true;
+      empty.hidden = true;
+    } catch (err) { /* no custom ribbon yet */ }
+  }
+
+  (async () => {
+    await loadCurrent();
+    await refreshStatus();
+    updateControls();
+    setInterval(refreshStatus, 2000);
+  })();
+})();
+</script>
+</body>
+</html>
