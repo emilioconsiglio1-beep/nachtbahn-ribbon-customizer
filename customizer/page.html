@@ -32,16 +32,31 @@
   .stage { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #14171c; touch-action: none; }
   .stage canvas { display: block; width: 100%; height: auto; }
   .stage.can-drag canvas { cursor: grab; }
+  .stage.over-text canvas { cursor: move; }
+  .stage.over-handle canvas { cursor: nwse-resize; }
   .stage.dragging canvas { cursor: grabbing; }
-  .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); text-align: center; padding: 12px; pointer-events: none; }
   .drag { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; padding: 4px 9px; border-radius: 6px; pointer-events: none; }
   .controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
   .seg-btn { appearance: none; border: 0; background: transparent; color: var(--dim); font: inherit; padding: 8px 14px; cursor: pointer; }
   .seg-btn + .seg-btn { border-left: 1px solid var(--line); }
   .seg-btn.on { background: #232b37; color: var(--text); }
-  .zoom { display: inline-flex; align-items: center; gap: 10px; color: var(--dim); font-size: 13px; }
-  .zoom input { width: 150px; accent-color: var(--accent); }
+  .zoom, .ctl { display: inline-flex; align-items: center; gap: 10px; color: var(--dim); font-size: 13px; }
+  .zoom input[type="range"] { width: 150px; accent-color: var(--accent); }
+  .ctl input[type="range"] { width: 110px; accent-color: var(--accent); }
+  .ctl input[type="color"] { width: 42px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #1a2029; cursor: pointer; }
+  .ctl textarea { width: 230px; max-width: 100%; background: #0f1319; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 14px; line-height: 1.3; padding: 7px 10px; border-radius: 8px; resize: vertical; min-height: 38px; }
+  .ctl textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .ctl textarea::placeholder { color: #5d6a7a; }
+  .ctl select { max-width: 190px; background: #0f1319; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 14px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+  .ctl textarea:disabled, .ctl select:disabled, .ctl input[type="range"]:disabled, .ctl input[type="color"]:disabled { opacity: .45; cursor: default; }
+  .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; padding: 3px 4px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: #1a2029; font-size: 13px; }
+  .chip.on { border-color: var(--accent); background: #2a1c1b; }
+  .chip-name { appearance: none; border: 0; background: transparent; color: var(--text); font: inherit; padding: 3px 4px 3px 9px; cursor: pointer; }
+  .chip-del { appearance: none; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 15px; line-height: 1; padding: 2px 6px; cursor: pointer; border-radius: 50%; }
+  .chip-del:hover { color: #fff; background: var(--accent-dark); }
+  .btn.small { padding: 7px 12px; font-size: 14px; }
   .deg { display: inline-block; min-width: 34px; color: var(--text); font-variant-numeric: tabular-nums; }
   .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .msg { color: var(--dim); font-size: 14px; }
@@ -54,7 +69,7 @@
 <main>
   <header>
     <h1>Ribbon Customizer</h1>
-    <p class="sub">Put your own picture on the ribbon of the key in Nachtbahn.</p>
+    <p class="sub">Put your own picture, text or background color on the ribbon of the key in Nachtbahn, and hang your own Blender model on the key.</p>
   </header>
 
   <div id="warn" class="warn" hidden></div>
@@ -63,17 +78,27 @@
     <div class="row">
       <label class="btn" for="file" id="pickBtn">Choose a picture</label>
       <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/*" hidden>
+      <button id="clearPic" class="btn ghost" type="button" hidden>Remove picture</button>
       <span id="fname" class="file-name">No picture chosen</span>
     </div>
-    <p class="hint">PNG or JPG. The picture is drawn across the whole ribbon: the loose end is on the left, the ring on the right.</p>
+    <p class="hint">PNG or JPG. The picture is drawn across the whole ribbon: the loose end is on the left, the ring on the right. You can also use only a background color and text, without a picture.</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label class="btn" for="charmFile" id="pickCharmBtn">Choose a Blender model</label>
+      <input id="charmFile" type="file" accept=".glb" hidden>
+      <button id="clearCharm" class="btn ghost" type="button" hidden>Remove charm</button>
+      <span id="charmName" class="file-name">No model chosen</span>
+    </div>
+    <p class="hint">Optional: your own charm on the key, in the place of the steel tag, next to the ribbon. In Blender: File, Export, glTF 2.0, glTF Binary (.glb). Put the hole for the ring at the model origin (0, 0, 0); the charm hangs down from it. Make it about 5 cm long (0.05 m) and 2 to 4 cm wide, at most 1.2 cm thick. Use the colours, roughness and metalness of the materials; pictures do not show. Up to 100,000 triangles and 60 MB. The charm is saved as the mod “My charm”. It shows in the modded game: Settings, Mods, Start modded. The normal game shows only the ribbon.</p>
   </section>
 
   <section class="card">
     <div class="cap"><span><b>Preview</b></span><span>loose end&nbsp;&nbsp;←&nbsp;&nbsp;ribbon&nbsp;&nbsp;→&nbsp;&nbsp;ring</span></div>
     <div class="stage" id="stage">
       <canvas id="view" width="2048" height="464"></canvas>
-      <div id="empty" class="empty">Choose a picture to see it on the ribbon.</div>
-      <div id="dragHint" class="drag" hidden>Drag the picture to move it</div>
+      <div id="dragHint" class="drag" hidden>Drag the picture or a text to move it</div>
     </div>
     <div class="controls">
       <div class="seg">
@@ -88,6 +113,29 @@
         <span id="rotVal" class="deg">0°</span>
       </label>
     </div>
+    <div class="controls">
+      <label class="ctl">Background color
+        <input id="bg" type="color" value="#1f2937">
+      </label>
+      <label class="ctl">Text
+        <textarea id="text" rows="2" maxlength="120" placeholder="For example: HELLO" autocomplete="off" spellcheck="false"></textarea>
+      </label>
+      <label class="ctl">Font
+        <select id="font"></select>
+      </label>
+      <label class="ctl">Text color
+        <input id="textColor" type="color" value="#ffffff">
+      </label>
+      <label class="ctl">Text size
+        <input id="textSize" type="range" min="30" max="360" step="2" value="160">
+        <span id="textSizeVal" class="deg">160</span>
+      </label>
+    </div>
+    <div class="controls">
+      <button id="addText" class="btn small" type="button">Add text</button>
+      <div id="textChips" class="chips"></div>
+    </div>
+    <p class="hint">Each text is moved, sized and styled on its own. Click a text in the preview or its name here to change it. Drag the text to move it. Drag the red dot at the corner to change its size. Press Enter in the Text box for a new line.</p>
   </section>
 
   <section class="card actions">
@@ -96,7 +144,7 @@
     <span id="msg" class="msg"></span>
   </section>
 
-  <footer>Your picture is saved as the mod “My ribbon” in the mods folder of the game. Start Nachtbahn after you press the button.</footer>
+  <footer>Your ribbon is saved as the mod “My ribbon”, and your charm as the mod “My charm”, in the mods folder of the game. Start Nachtbahn after you press the button. For the charm, start the modded game: Settings, Mods, Start modded.</footer>
 </main>
 
 <script>
@@ -107,6 +155,25 @@
   const GREY = [168, 173, 180];
   const CLEAR = 28;          // the game hides pixels closer than 26 to the template grey
 
+  // Fonts that come with Windows. If a font is missing, the browser uses the
+  // next one in the list.
+  const FONTS = [
+    { id: 'segoe', label: 'Segoe UI', css: '"Segoe UI", Arial, sans-serif' },
+    { id: 'bahnschrift', label: 'Bahnschrift', css: 'Bahnschrift, "Segoe UI", sans-serif' },
+    { id: 'arial', label: 'Arial', css: 'Arial, Helvetica, sans-serif' },
+    { id: 'verdana', label: 'Verdana', css: 'Verdana, Geneva, sans-serif' },
+    { id: 'trebuchet', label: 'Trebuchet MS', css: '"Trebuchet MS", sans-serif' },
+    { id: 'tahoma', label: 'Tahoma', css: 'Tahoma, Geneva, sans-serif' },
+    { id: 'impact', label: 'Impact', css: 'Impact, "Arial Black", sans-serif' },
+    { id: 'comic', label: 'Comic Sans MS', css: '"Comic Sans MS", "Comic Sans", cursive' },
+    { id: 'georgia', label: 'Georgia', css: 'Georgia, serif' },
+    { id: 'times', label: 'Times New Roman', css: '"Times New Roman", Times, serif' },
+    { id: 'palatino', label: 'Palatino Linotype', css: '"Palatino Linotype", "Book Antiqua", Palatino, serif' },
+    { id: 'courier', label: 'Courier New', css: '"Courier New", Courier, monospace' },
+    { id: 'consolas', label: 'Consolas', css: 'Consolas, "Courier New", monospace' },
+    { id: 'brush', label: 'Brush Script MT', css: '"Brush Script MT", "Segoe Script", cursive' },
+  ];
+
   const view = document.getElementById('view');
   const viewCtx = view.getContext('2d');
   const work = document.createElement('canvas');
@@ -114,7 +181,6 @@
   const wctx = work.getContext('2d', { willReadFrequently: true });
 
   const stage = document.getElementById('stage');
-  const empty = document.getElementById('empty');
   const dragHint = document.getElementById('dragHint');
   const fname = document.getElementById('fname');
   const fileInput = document.getElementById('file');
@@ -128,6 +194,18 @@
   const removeBtn = document.getElementById('remove');
   const msg = document.getElementById('msg');
   const warn = document.getElementById('warn');
+  const clearPicBtn = document.getElementById('clearPic');
+  const bgInput = document.getElementById('bg');
+  const textInput = document.getElementById('text');
+  const fontInput = document.getElementById('font');
+  const textColorInput = document.getElementById('textColor');
+  const textSizeInput = document.getElementById('textSize');
+  const textSizeVal = document.getElementById('textSizeVal');
+  const addTextBtn = document.getElementById('addText');
+  const chips = document.getElementById('textChips');
+  const charmInput = document.getElementById('charmFile');
+  const charmName = document.getElementById('charmName');
+  const clearCharmBtn = document.getElementById('clearCharm');
 
   let img = null;           // the chosen picture
   let mode = 'cover';       // 'cover' = fill the ribbon and crop, 'stretch' = whole picture
@@ -136,6 +214,18 @@
   let px = 0, py = 0;       // picture centre offset in ribbon pixels
   let hasCurrent = false;   // a custom ribbon is installed already
   let gameRunning = false;
+  let charmFile = null;     // a new Blender model (.glb) chosen in this window
+  let charmSaved = false;   // the saved mod has a charm.glb already
+  let charmRemove = false;  // take the saved charm off on the next save
+  let bg = bgInput.value;   // background color of the ribbon
+  // Every text on the ribbon: { id, text, color, size, fontId, x, y }.
+  // (x, y) is the middle of the text block on the ribbon.
+  let texts = [];
+  let selId = null;         // id of the text that the controls and the red dot change
+  let nextId = 1;
+  let boxes = [];           // drawn text boxes, in drawing order: { id, x0, y0, x1, y1 }
+  let selBox = null;        // box of the selected text
+  const LINE = 1.12;        // line height of the text, as a part of the text size
 
   function setMsg(text, kind) {
     msg.textContent = text || '';
@@ -158,60 +248,279 @@
   }
 
   function draw() {
-    if (!img) return;
     wctx.setTransform(1, 0, 0, 1, 0, 0);
-    wctx.fillStyle = '#14171c';
+    wctx.fillStyle = bg;
     wctx.fillRect(0, 0, W, H);
-    wctx.imageSmoothingEnabled = true;
-    wctx.imageSmoothingQuality = 'high';
 
-    // Turn the picture and scale it so that it always covers the whole ribbon.
-    // "Stretch" first makes the picture as wide and as high as the ribbon.
-    const th = rot * Math.PI / 180;
-    const co = Math.cos(th), si = Math.sin(th);
-    const c = Math.abs(co), s = Math.abs(si);
-    let ew, eh;               // drawn size of the picture before the turn
-    if (mode === 'stretch') {
-      const k = Math.max((c * W + s * H) / W, (s * W + c * H) / H);
-      ew = W * k; eh = H * k;
-    } else {
-      const sc = Math.max((c * W + s * H) / img.width, (s * W + c * H) / img.height) * zoom;
-      ew = img.width * sc; eh = img.height * sc;
+    if (img) {
+      wctx.imageSmoothingEnabled = true;
+      wctx.imageSmoothingQuality = 'high';
+
+      // Turn the picture and scale it so that it always covers the whole ribbon.
+      // "Stretch" first makes the picture as wide and as high as the ribbon.
+      const th = rot * Math.PI / 180;
+      const co = Math.cos(th), si = Math.sin(th);
+      const c = Math.abs(co), s = Math.abs(si);
+      let ew, eh;               // drawn size of the picture before the turn
+      if (mode === 'stretch') {
+        const k = Math.max((c * W + s * H) / W, (s * W + c * H) / H);
+        ew = W * k; eh = H * k;
+      } else {
+        const sc = Math.max((c * W + s * H) / img.width, (s * W + c * H) / img.height) * zoom;
+        ew = img.width * sc; eh = img.height * sc;
+      }
+
+      // How far the picture may move before an empty corner would show.
+      const m1 = Math.max(0, ew / 2 - (c * W / 2 + s * H / 2));
+      const m2 = Math.max(0, eh / 2 - (s * W / 2 + c * H / 2));
+      let q1 = px * co + py * si, q2 = -px * si + py * co;
+      q1 = Math.min(m1, Math.max(-m1, q1));
+      q2 = Math.min(m2, Math.max(-m2, q2));
+      px = q1 * co - q2 * si;
+      py = q1 * si + q2 * co;
+
+      wctx.save();
+      wctx.translate(W / 2 + px, H / 2 + py);
+      wctx.rotate(th);
+      wctx.drawImage(img, -ew / 2, -eh / 2, ew, eh);
+      wctx.restore();
     }
 
-    // How far the picture may move before an empty corner would show.
-    const m1 = Math.max(0, ew / 2 - (c * W / 2 + s * H / 2));
-    const m2 = Math.max(0, eh / 2 - (s * W / 2 + c * H / 2));
-    let q1 = px * co + py * si, q2 = -px * si + py * co;
-    q1 = Math.min(m1, Math.max(-m1, q1));
-    q2 = Math.min(m2, Math.max(-m2, q2));
-    px = q1 * co - q2 * si;
-    py = q1 * si + q2 * co;
-
-    wctx.save();
-    wctx.translate(W / 2 + px, H / 2 + py);
-    wctx.rotate(th);
-    wctx.drawImage(img, -ew / 2, -eh / 2, ew, eh);
-    wctx.restore();
+    // Every text goes on top of the picture. Each line is centered on the text
+    // middle (x, y). A text that is too wide or too tall gets smaller until it
+    // fits. The selected text is drawn last, so it is on top.
+    boxes = [];
+    selBox = null;
+    const order = texts.filter(it => it.id !== selId).concat(texts.filter(it => it.id === selId));
+    for (const it of order) {
+      const L = textLayout(it);
+      if (!L) continue;
+      const padX = 20, padY = 14;
+      it.x = Math.min(W - L.w / 2 - padX, Math.max(L.w / 2 + padX, it.x));
+      it.y = Math.min(H - L.h / 2 - padY, Math.max(L.h / 2 + padY, it.y));
+      wctx.font = '700 ' + L.size + 'px ' + L.fontCss;
+      wctx.textAlign = 'center';
+      wctx.textBaseline = 'alphabetic';
+      wctx.fillStyle = it.color;
+      const top = it.y - L.h / 2;
+      for (let i = 0; i < L.lines.length; i++) {
+        const line = L.lines[i];
+        if (!line) continue;
+        const m = wctx.measureText(line);
+        const asc = m.actualBoundingBoxAscent || L.size * 0.72;
+        const desc = m.actualBoundingBoxDescent || 0;
+        wctx.fillText(line, it.x, top + (i + 0.5) * L.lineHeight + (asc - desc) / 2);
+      }
+      const box = {
+        id: it.id,
+        x0: it.x - L.w / 2 - padX, y0: it.y - L.h / 2 - padY,
+        x1: it.x + L.w / 2 + padX, y1: it.y + L.h / 2 + padY,
+      };
+      boxes.push(box);
+      if (it.id === selId) selBox = box;
+    }
 
     const frame = wctx.getImageData(0, 0, W, H);
     clearTemplateGrey(frame.data);
     wctx.putImageData(frame, 0, 0);
 
     viewCtx.drawImage(work, 0, 0);
-    empty.hidden = true;
-    dragHint.hidden = !(mode === 'cover' && img);
+    drawTextBox();
+    dragHint.hidden = !(boxes.length || (mode === 'cover' && img));
     stage.classList.toggle('can-drag', mode === 'cover' && !!img);
+  }
+
+  function fontCssOf(it) {
+    return (FONTS.find(f => f.id === it.fontId) || FONTS[0]).css;
+  }
+
+  // Size and lines of one text. Returns null when the text is empty.
+  function textLayout(it) {
+    const raw = it.text.replace(/\r/g, '');
+    if (!raw.trim()) return null;
+    const lines = raw.split('\n').map(l => l.trim());
+    const fontCss = fontCssOf(it);
+    const maxW = W - 120, maxH = H - 80;
+    const measure = s => {
+      wctx.font = '700 ' + s + 'px ' + fontCss;
+      let w = 0;
+      for (const l of lines) w = Math.max(w, wctx.measureText(l).width);
+      return w;
+    };
+    let size = it.size;
+    let w = measure(size), h = lines.length * size * LINE;
+    if (w > maxW || h > maxH) {
+      size = Math.max(8, Math.floor(size * Math.min(w > maxW ? maxW / w : 1, h > maxH ? maxH / h : 1)));
+      w = measure(size); h = lines.length * size * LINE;
+    }
+    return { size, lines, lineHeight: size * LINE, w, h, fontCss };
+  }
+
+  // The dashed box around the selected text and the red size dot. They are only
+  // on the preview, not on the ribbon that is saved.
+  function drawTextBox() {
+    if (!selBox) return;
+    const b = selBox, bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    viewCtx.save();
+    viewCtx.setLineDash([20, 14]);
+    viewCtx.lineWidth = 11;
+    viewCtx.strokeStyle = 'rgba(0,0,0,.5)';
+    viewCtx.strokeRect(b.x0, b.y0, bw, bh);
+    viewCtx.lineWidth = 5;
+    viewCtx.strokeStyle = 'rgba(255,255,255,.95)';
+    viewCtx.strokeRect(b.x0, b.y0, bw, bh);
+    viewCtx.setLineDash([]);
+    viewCtx.beginPath();
+    viewCtx.arc(b.x1, b.y1, 40, 0, Math.PI * 2);
+    viewCtx.fillStyle = '#e2554a';
+    viewCtx.fill();
+    viewCtx.lineWidth = 9;
+    viewCtx.strokeStyle = '#ffffff';
+    viewCtx.stroke();
+    viewCtx.restore();
+  }
+
+  function selected() {
+    return texts.find(it => it.id === selId) || null;
+  }
+
+  function chipLabel(it) {
+    const first = (it.text.split('\n').map(s => s.trim()).find(s => s) || '').slice(0, 14);
+    return first || 'Empty text';
+  }
+
+  function updateChips() {
+    chips.innerHTML = '';
+    for (const it of texts) {
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (it.id === selId ? ' on' : '');
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'chip-name';
+      name.textContent = chipLabel(it);
+      name.title = 'Show and change this text';
+      name.addEventListener('click', () => selectText(it.id));
+      chip.appendChild(name);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'chip-del';
+      del.textContent = '×';
+      del.title = 'Remove this text';
+      del.setAttribute('aria-label', 'Remove text ' + chipLabel(it));
+      del.addEventListener('click', () => removeText(it.id));
+      chip.appendChild(del);
+      chips.appendChild(chip);
+    }
+  }
+
+  // Shows the settings of the selected text in the Text, Font, Text color and
+  // Text size controls.
+  function syncTextControls() {
+    const it = selected();
+    for (const el of [textInput, fontInput, textColorInput, textSizeInput]) el.disabled = !it;
+    if (it) {
+      textInput.value = it.text;
+      fontInput.value = it.fontId;
+      textColorInput.value = it.color;
+      textSizeInput.value = String(it.size);
+      textSizeVal.textContent = String(it.size);
+      textInput.placeholder = 'For example: HELLO';
+    } else {
+      textInput.value = '';
+      textSizeVal.textContent = '–';
+      textInput.placeholder = 'Press Add text to add a text';
+    }
+    updateChips();
+  }
+
+  function selectText(id) {
+    if (selId === id) return;
+    selId = id;
+    syncTextControls();
+    draw();
+  }
+
+  function addText(focus = true, redraw = true) {
+    const k = texts.length % 3;
+    const it = {
+      id: nextId++, text: '', color: '#ffffff', size: 160, fontId: FONTS[0].id,
+      x: W / 2, y: H / 2 + (k === 1 ? 128 : k === 2 ? -128 : 0),
+    };
+    texts.push(it);
+    selId = it.id;
+    syncTextControls();
+    if (redraw) draw();
+    if (focus) textInput.focus();
+    return it;
+  }
+
+  function removeText(id) {
+    texts = texts.filter(it => it.id !== id);
+    if (selId === id) selId = texts.length ? texts[texts.length - 1].id : null;
+    syncTextControls();
+    draw();
   }
 
   function updateControls() {
     mCrop.classList.toggle('on', mode === 'cover');
     mStretch.classList.toggle('on', mode === 'stretch');
     zoomRow.style.visibility = mode === 'cover' ? 'visible' : 'hidden';
-    applyBtn.disabled = !img || gameRunning;
+    applyBtn.disabled = gameRunning;
     removeBtn.disabled = gameRunning;
     removeBtn.hidden = !hasCurrent;
+    clearPicBtn.hidden = !img;
+    clearCharmBtn.hidden = !(charmFile || (charmSaved && !charmRemove));
+    clearCharmBtn.textContent = 'Remove charm';
+    if (charmFile) {
+      charmName.textContent = charmFile.name + ' (' + (charmFile.size / 1e6).toFixed(1) + ' MB) · saved with the ribbon on the next save';
+    } else if (charmRemove) {
+      charmName.textContent = 'The charm will be removed when you press Put it on my ribbon';
+    } else if (charmSaved) {
+      charmName.textContent = 'A Blender model is on the key (charm.glb) · saved (modded game)';
+    } else {
+      charmName.textContent = 'No model chosen';
+    }
   }
+
+  async function chooseCharm(file) {
+    if (!file) return;
+    if (!/\.glb$/i.test(file.name)) {
+      setMsg('That file is not a model. In Blender: File, Export, glTF 2.0, glTF Binary (.glb).', 'err');
+      charmInput.value = '';
+      return;
+    }
+    if (file.size > 60e6) {
+      setMsg('The model is too large. The game allows 60 MB for one model.', 'err');
+      charmInput.value = '';
+      return;
+    }
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const magic = String.fromCharCode(head[0], head[1], head[2], head[3]);
+    const ver = head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
+    if (head.length < 12 || magic !== 'glTF' || ver !== 2) {
+      setMsg('This file is not a glTF 2.0 GLB model. In Blender: File, Export, glTF 2.0, glTF Binary (.glb).', 'err');
+      charmInput.value = '';
+      return;
+    }
+    charmFile = file;
+    charmRemove = false;
+    setMsg('');
+    updateControls();
+  }
+
+  function clearCharm() {
+    if (charmFile) {
+      charmFile = null;
+      charmInput.value = '';
+      charmRemove = false;
+    } else if (charmSaved && !charmRemove) {
+      charmRemove = true;
+    }
+    updateControls();
+  }
+
+  charmInput.addEventListener('change', () => chooseCharm(charmInput.files[0]));
+  clearCharmBtn.addEventListener('click', clearCharm);
 
   function resetView() {
     px = 0; py = 0; zoom = 1;
@@ -254,7 +563,44 @@
     image.src = url;
   }
 
+  function clearPicture() {
+    img = null;
+    fileInput.value = '';
+    fname.textContent = 'No picture chosen';
+    resetView();
+    rot = 0;
+    rotInput.value = '0';
+    showRotation();
+    updateControls();
+    draw();
+  }
+
   fileInput.addEventListener('change', () => chooseFile(fileInput.files[0]));
+  clearPicBtn.addEventListener('click', clearPicture);
+  bgInput.addEventListener('input', () => { bg = bgInput.value; draw(); });
+  textInput.addEventListener('input', () => {
+    const it = selected(); if (!it) return;
+    it.text = textInput.value;
+    updateChips();
+    draw();
+  });
+  fontInput.addEventListener('change', () => {
+    const it = selected(); if (!it) return;
+    it.fontId = fontInput.value;
+    draw();
+  });
+  textColorInput.addEventListener('input', () => {
+    const it = selected(); if (!it) return;
+    it.color = textColorInput.value;
+    draw();
+  });
+  textSizeInput.addEventListener('input', () => {
+    const it = selected(); if (!it) return;
+    it.size = Math.round(Number(textSizeInput.value) || 160);
+    textSizeVal.textContent = String(it.size);
+    draw();
+  });
+  addTextBtn.addEventListener('click', () => addText());
   mCrop.addEventListener('click', () => setMode('cover'));
   mStretch.addEventListener('click', () => setMode('stretch'));
   zoomInput.addEventListener('input', () => {
@@ -267,31 +613,85 @@
     draw();
   });
 
-  // Drag the picture inside the ribbon.
+  // Drag the picture or the text inside the ribbon. The red dot at the corner
+  // of the text changes the text size.
   let drag = null;
+  function canvasPoint(e) {
+    const r = view.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  }
+  function textHit(x, y) {
+    // From the top box down: the selected text is drawn last, so it is first here.
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      const onHandle = b.id === selId && Math.hypot(x - b.x1, y - b.y1) <= 95;
+      if (onHandle) return { id: b.id, kind: 'resize' };
+      if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) {
+        return { id: b.id, kind: b.id === selId ? 'move' : 'pick' };
+      }
+    }
+    return null;
+  }
+  function hoverCursor(e) {
+    const p = canvasPoint(e);
+    const hit = textHit(p.x, p.y);
+    stage.classList.toggle('over-handle', !!hit && hit.kind === 'resize');
+    stage.classList.toggle('over-text', !!hit && hit.kind !== 'resize');
+  }
   stage.addEventListener('pointerdown', e => {
-    if (!img || mode !== 'cover') return;
-    drag = { x: e.clientX, y: e.clientY, px, py };
+    if (e.button !== undefined && e.button !== 0) return;
+    const p = canvasPoint(e);
+    const hit = textHit(p.x, p.y);
+    if (hit) {
+      if (hit.id !== selId) selectText(hit.id);
+      const it = selected();
+      if (!it) return;
+      if (hit.kind === 'resize') {
+        drag = { kind: 'resize', d0: Math.max(1, Math.hypot(p.x - it.x, p.y - it.y)), size0: it.size };
+      } else {
+        drag = { kind: 'text', dx: it.x - p.x, dy: it.y - p.y };
+      }
+    } else if (img && mode === 'cover') {
+      drag = { kind: 'pic', x: e.clientX, y: e.clientY, px, py };
+    } else return;
     stage.classList.add('dragging');
-    stage.setPointerCapture(e.pointerId);
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    e.preventDefault();
   });
   stage.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const k = W / view.getBoundingClientRect().width;
-    px = drag.px + (e.clientX - drag.x) * k;
-    py = drag.py + (e.clientY - drag.y) * k;
+    if (!drag) { hoverCursor(e); return; }
+    if (drag.kind === 'pic') {
+      const k = W / view.getBoundingClientRect().width;
+      px = drag.px + (e.clientX - drag.x) * k;
+      py = drag.py + (e.clientY - drag.y) * k;
+    } else {
+      const p = canvasPoint(e);
+      const it = selected();
+      if (!it) return;
+      if (drag.kind === 'text') {
+        it.x = p.x + drag.dx; it.y = p.y + drag.dy;
+      } else {
+        const d = Math.hypot(p.x - it.x, p.y - it.y);
+        it.size = Math.min(360, Math.max(30, Math.round(drag.size0 * d / drag.d0)));
+        textSizeInput.value = String(it.size);
+        textSizeVal.textContent = String(it.size);
+      }
+    }
     draw();
   });
   const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('pointerleave', () => stage.classList.remove('over-text', 'over-handle'));
 
   // Drop a picture onto the window.
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => {
     e.preventDefault();
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) chooseFile(f);
+    if (!f) return;
+    if (/\.glb$/i.test(f.name)) chooseCharm(f);
+    else chooseFile(f);
   });
 
   function blobToBase64(blob) {
@@ -305,7 +705,7 @@
   }
 
   async function apply() {
-    if (!img || gameRunning) return;
+    if (gameRunning) return;
     setMsg('Saving…');
     applyBtn.disabled = true;
     try {
@@ -315,15 +715,23 @@
       thumb.width = 768; thumb.height = 174;
       thumb.getContext('2d').drawImage(work, 0, 0, 768, 174);
       const picBlob = await new Promise(r => thumb.toBlob(r, 'image/png'));
+      const body = { key: await blobToBase64(keyBlob), picture: await blobToBase64(picBlob) };
+      if (charmFile) body.charm = await blobToBase64(charmFile);
+      else if (charmRemove) body.charm = null;
       const res = await fetch('/api/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: await blobToBase64(keyBlob), picture: await blobToBase64(picBlob) }),
+        body: JSON.stringify(body),
       });
       const j = await res.json();
       if (j.ok) {
+        if (body.charm) charmSaved = true;
+        else if (body.charm === null) charmSaved = false;
+        charmFile = null;
+        charmRemove = false;
+        charmInput.value = '';
         hasCurrent = true;
-        setMsg('Saved. Start Nachtbahn: your picture is on the ribbon.', 'ok');
+        setMsg(body.charm || charmSaved ? 'Saved. Start Nachtbahn for the ribbon. For the charm, start the modded game: Settings, Mods, Start modded.' : 'Saved. Start Nachtbahn: your ribbon is ready.', 'ok');
       } else if (j.why === 'game-running') {
         setMsg('Nachtbahn is running. Close the game first, then try again.', 'err');
         refreshStatus();
@@ -345,7 +753,7 @@
       if (j.ok) {
         hasCurrent = false;
         setMsg('The ribbon is back to normal.', 'ok');
-        if (!img) { viewCtx.clearRect(0, 0, W, H); empty.hidden = false; }
+        draw();
       } else if (j.why === 'game-running') {
         setMsg('Nachtbahn is running. Close the game first, then try again.', 'err');
         refreshStatus();
@@ -364,8 +772,9 @@
   async function refreshStatus() {
     try {
       const s = await (await fetch('/api/status')).json();
-      const changed = s.gameRunning !== gameRunning;
+      const changed = s.gameRunning !== gameRunning || !!s.charm !== charmSaved;
       gameRunning = !!s.gameRunning;
+      charmSaved = !!s.charm;
       if (gameRunning) {
         warn.hidden = false;
         warn.textContent = 'Nachtbahn is running. Close the game first, then press the button.';
@@ -380,17 +789,25 @@
   async function loadCurrent() {
     try {
       const res = await fetch('/api/current');
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const blob = await res.blob();
       const bmp = await createImageBitmap(blob);
       viewCtx.drawImage(bmp, 0, 0, W, H);
       hasCurrent = true;
-      empty.hidden = true;
+      return true;
     } catch (err) { /* no custom ribbon yet */ }
+    return false;
   }
 
   (async () => {
-    await loadCurrent();
+    FONTS.forEach(f => {
+      const o = document.createElement('option');
+      o.value = f.id;
+      o.textContent = f.label;
+      fontInput.appendChild(o);
+    });
+    addText(false, false);
+    if (!(await loadCurrent())) draw();
     await refreshStatus();
     updateControls();
     setInterval(refreshStatus, 2000);

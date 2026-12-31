@@ -7,11 +7,11 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import pageHtml from './page.html' with { type: 'text' };
 import {
-  KEY_W, KEY_H, MOD_ID,
-  buildModJson, checkImage, readModsState, setEnabled,
+  KEY_W, KEY_H, MOD_ID, CHARM_MOD_ID, CHARM_FILE, CHARM_MAIN,
+  buildModJson, buildCharmModJson, checkImage, checkCharm, readModsState, setEnabled,
 } from './ribbon.js';
 
-const MAX_BODY = 80e6; // a 2048 x 464 PNG plus the small preview, with room to spare
+const MAX_BODY = 120e6; // a 2048 x 464 PNG, a small preview and a GLB model of up to 60 MB, with room to spare
 
 export function defaultDataDir() {
   const appData = process.env.APPDATA;
@@ -32,6 +32,11 @@ export function gameRunning() {
 }
 
 const modJsonText = JSON.stringify(buildModJson(), null, 1) + '\n';
+const charmJsonText = JSON.stringify(buildCharmModJson(), null, 1) + '\n';
+
+function charmDir(dataDir) {
+  return join(dataDir, 'mods', CHARM_MOD_ID);
+}
 
 function modsJsonPath(dataDir) {
   return join(dataDir, 'mods.json');
@@ -64,10 +69,8 @@ export function writeRibbonMod(dataDir, keyPng, picturePng) {
   const tmp = join(modsRoot, '.ribbon-new-' + Math.random().toString(16).slice(2, 10));
   const dest = join(modsRoot, MOD_ID);
   try {
-    for (const [name, bytes] of files) {
-      mkdirSync(tmp, { recursive: true });
-      writeFileSync(join(tmp, name), bytes);
-    }
+    mkdirSync(tmp, { recursive: true });
+    for (const [name, bytes] of files) writeFileSync(join(tmp, name), bytes);
     rmSync(dest, { recursive: true, force: true });
     renameSync(tmp, dest);
   } catch (e) {
@@ -75,6 +78,70 @@ export function writeRibbonMod(dataDir, keyPng, picturePng) {
     throw e;
   }
   saveState(dataDir, setEnabled(readState(dataDir), MOD_ID, true));
+}
+
+// Writes the charm mod folder (charm.glb, main.js, mod.json) and switches it on.
+function writeCharmFiles(dataDir, charmBytes) {
+  const modsRoot = join(dataDir, 'mods');
+  mkdirSync(modsRoot, { recursive: true });
+  const files = [
+    [CHARM_FILE, Buffer.from(charmBytes)],
+    ['main.js', Buffer.from(CHARM_MAIN, 'utf8')],
+    ['mod.json', Buffer.from(charmJsonText, 'utf8')],
+  ];
+  const tmp = join(modsRoot, '.ribbon-new-' + Math.random().toString(16).slice(2, 10));
+  const dest = charmDir(dataDir);
+  try {
+    mkdirSync(tmp, { recursive: true });
+    for (const [name, bytes] of files) writeFileSync(join(tmp, name), bytes);
+    rmSync(dest, { recursive: true, force: true });
+    renameSync(tmp, dest);
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
+  saveState(dataDir, setEnabled(readState(dataDir), CHARM_MOD_ID, true));
+}
+
+// charm: undefined keeps the saved charm, null removes it, bytes replace it.
+export function writeCharmMod(dataDir, charm = undefined) {
+  if (charm === undefined) return;
+  if (charm) {
+    writeCharmFiles(dataDir, charm);
+    return;
+  }
+  rmSync(charmDir(dataDir), { recursive: true, force: true });
+  saveState(dataDir, setEnabled(readState(dataDir), CHARM_MOD_ID, false));
+}
+
+function savedCharm(dataDir) {
+  if (existsSync(join(charmDir(dataDir), CHARM_FILE))) return true;
+  // A ribbon mod of the first charm version held charm.glb and main.js itself.
+  try { return checkCharm(readFileSync(join(dataDir, 'mods', MOD_ID, CHARM_FILE))).ok; } catch { return false; }
+}
+
+// Moves the charm out of the ribbon folder of the first charm version: the
+// ribbon mod goes back to a skin (normal game), the charm gets its own mod.
+export function migrateOldCharm(dataDir) {
+  const ribbonDir = join(dataDir, 'mods', MOD_ID);
+  const oldCharm = join(ribbonDir, CHARM_FILE);
+  if (!existsSync(oldCharm)) return false;
+  let charmBytes = null;
+  try {
+    const old = readFileSync(oldCharm);
+    if (checkCharm(old).ok) charmBytes = old;
+  } catch { /* unreadable old charm */ }
+  try {
+    const key = readFileSync(join(ribbonDir, 'key.png'));
+    let picture = null;
+    try { picture = readFileSync(join(ribbonDir, 'picture.png')); } catch { /* no preview */ }
+    if (checkImage(key, KEY_W, KEY_H).ok) {
+      const pic = picture && checkImage(picture).ok ? picture : null;
+      writeRibbonMod(dataDir, key, pic);
+    }
+  } catch { /* no saved ribbon */ }
+  if (charmBytes) writeCharmFiles(dataDir, charmBytes);
+  return true;
 }
 
 export function removeRibbonMod(dataDir) {
@@ -103,6 +170,7 @@ export function startServer({ dataDir = defaultDataDir(), openBrowser = true, ch
           modsDir: join(dataDir, 'mods'),
           gameRunning: !!checkGame(),
           installed: existsSync(join(dataDir, 'mods', MOD_ID, 'key.png')),
+          charm: savedCharm(dataDir),
           enabled: !!state.on[MOD_ID],
         });
       }
@@ -131,8 +199,22 @@ export function startServer({ dataDir = defaultDataDir(), openBrowser = true, ch
           const pictureCheck = picture && checkImage(picture);
           if (!pictureCheck || !pictureCheck.ok) picture = null;
         }
+        // charm: missing = keep the saved model, null = remove it, text = new model.
+        let charm;
+        if (body && 'charm' in body) {
+          if (body.charm) {
+            charm = decodeBase64(body.charm);
+            const charmCheck = charm && checkCharm(charm);
+            if (!charmCheck || !charmCheck.ok) {
+              return json({ ok: false, why: (charmCheck && charmCheck.why) || 'The model is missing.' }, 400);
+            }
+          } else {
+            charm = null;
+          }
+        }
         try {
           writeRibbonMod(dataDir, key, picture);
+          writeCharmMod(dataDir, charm);
         } catch (e) {
           return json({ ok: false, why: 'The picture could not be saved to the mods folder.' }, 500);
         }
@@ -153,6 +235,9 @@ export function startServer({ dataDir = defaultDataDir(), openBrowser = true, ch
     },
   });
 
+  if (!checkGame()) {
+    try { migrateOldCharm(dataDir); } catch { /* keep the old layout */ }
+  }
   const url = `http://127.0.0.1:${server.port}/`;
   if (openBrowser) openInBrowser(url);
   return { server, url, port: server.port, stop: () => server.stop(true) };

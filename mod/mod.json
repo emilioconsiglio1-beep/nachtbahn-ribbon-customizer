@@ -2,7 +2,7 @@
  "name": "My ribbon",
  "author": "",
  "version": "1.0",
- "about": "Your own picture on the ribbon of the key. Pick a picture in the Ribbon Customizer and it is on the ribbon.",
+ "about": "Your own picture, background color and text on the ribbon of the key.",
  "skins": [
   {
    "type": "key",
